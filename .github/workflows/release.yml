@@ -1,0 +1,39 @@
+name: Publicar instaladores
+
+# Os instaladores ficam em arquivos/ divididos em partes de 45 MB (o Git
+# recusa arquivos acima de 100 MB). Este workflow junta as partes, confere
+# o SHA256 e publica cada instalador inteiro na release "pacote-extra".
+# URL final: https://github.com/Dan-Vaz/instaladores/releases/download/pacote-extra/<arquivo>
+on:
+  push:
+    paths:
+      - "arquivos/**"
+      - ".github/workflows/release.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Juntar as partes e conferir o SHA256
+        run: |
+          mkdir -p saida
+          for p in arquivos/*.part00; do
+            nome=$(basename "$p" .part00)
+            cat arquivos/"$nome".part* > saida/"$nome"
+          done
+          cd saida && sha256sum -c ../arquivos/SHA256SUMS
+
+      - name: Publicar na release pacote-extra
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: pacote-extra
+          name: Pacote Extra
+          body: Instaladores baixados pela aba Pacote Extra do Service Desk Tool.
+          files: saida/*
+          overwrite_files: true
